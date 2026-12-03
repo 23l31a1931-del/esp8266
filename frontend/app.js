@@ -952,7 +952,7 @@ function simulateTick() {
     const pulses = SIM_DATASET_TRACE.vibrationSpike[simTraceIndex % SIM_DATASET_TRACE.vibrationSpike.length];
     s.vibrationPulses = pulses;
     s.vibrationDetected = true;
-    s.current = Number((1.20 + Math.random() * 0.20).toFixed(2));
+    s.current = Number((1.20 + Math.random() * 0.25).toFixed(2));
     s.voltage = Number((11.80 + Math.random() * 0.30).toFixed(2));
   } else if (state.activeScenario === 'current-surge') {
     s.current = 4.15;

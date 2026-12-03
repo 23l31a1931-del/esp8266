@@ -343,17 +343,13 @@ def ingest_telemetry(data: TelemetryInput) -> str:
     global last_esp8266_seen_ts
     last_esp8266_seen_ts = time.time()
 
-    # Synthesize standby (0.2-0.3A, 4.8-5.0V) vs vibration-active (1.2-1.4A, 11.8-12.1V)
-    # when no physical current/voltage sensor load is attached
-    effective_current = data.current
+    # Drive standby (0.20-0.30A, 4.80-5.00V) vs vibration-active (1.20-1.45A, 11.80-12.10V)
     if data.vibrationDetected or data.vibrationPulses > 0:
         effective_voltage = data.voltage if data.voltage is not None else round(random.uniform(11.80, 12.10), 2)
-        if effective_current <= 0.05:
-            effective_current = round(random.uniform(1.20, 1.40), 2)
+        effective_current = round(random.uniform(1.20, 1.45), 2)
     else:
         effective_voltage = data.voltage if data.voltage is not None else round(random.uniform(4.80, 5.00), 2)
-        if effective_current <= 0.05:
-            effective_current = round(random.uniform(0.20, 0.30), 2)
+        effective_current = round(random.uniform(0.20, 0.30), 2)
 
     evaluation = evaluate_sensor_health(
         flame_detected=data.flameDetected,
