@@ -15,10 +15,10 @@ const state = {
     flameDetected: false,
     flameStatus: 'Clear',
     vibrationDetected: false,
-    vibrationPulses: 2,
-    vibrationLevel: 5.0,
-    current: 0.48,
-    voltage: 11.82,
+    vibrationPulses: 0,
+    vibrationLevel: 0.0,
+    current: 0.30,
+    voltage: 5.00,
     currentStatus: 'Normal',
     healthScore: 98,
     rulHours: 1450,
@@ -82,10 +82,10 @@ const initNow = new Date();
 for (let i = 19; i >= 0; i--) {
   const t = new Date(initNow.getTime() - i * 1000);
   state.history.labels.push(t.toTimeString().split(' ')[0]);
-  state.history.vibLevels.push(4);
-  state.history.vibPulses.push(1);
-  state.history.currents.push(0.46);
-  state.history.voltages.push(11.82);
+  state.history.vibLevels.push(0);
+  state.history.vibPulses.push(0);
+  state.history.currents.push(0.30);
+  state.history.voltages.push(5.00);
   state.history.flameFlags.push(0);
   state.history.flameBinary.push(0);
   state.history.packetRates.push(40);
@@ -292,7 +292,7 @@ const currentChart = new Chart(document.getElementById('currentChart').getContex
   }
 });
 
-// 4b. Individual Graph: System Bus Voltage (11-12V)
+// 4b. Individual Graph: System Bus Voltage (4.8-12.1V)
 const voltageChart = new Chart(document.getElementById('voltageChart').getContext('2d'), {
   type: 'line',
   data: {
@@ -312,7 +312,7 @@ const voltageChart = new Chart(document.getElementById('voltageChart').getContex
     ...chartCommonOptions,
     scales: {
       ...chartCommonOptions.scales,
-      y: { ...chartCommonOptions.scales.y, min: 10.5, max: 12.5 }
+      y: { ...chartCommonOptions.scales.y, min: 4.0, max: 13.0 }
     }
   }
 });
@@ -480,7 +480,7 @@ function updateDashboardUI() {
   // 4. ACS712 Current (A0) & Bus Voltage (11-12V)
   document.getElementById('metric-current').textContent = s.current.toFixed(2);
   document.getElementById('metric-current-limit').textContent = `Crit: ${th.currentCrit}A`;
-  const voltageVal = typeof s.voltage === 'number' ? s.voltage : 11.8;
+  const voltageVal = typeof s.voltage === 'number' ? s.voltage : 5.0;
   const metricVoltEl = document.getElementById('metric-voltage');
   if (metricVoltEl) metricVoltEl.textContent = `${voltageVal.toFixed(1)}V`;
   const chartVoltEl = document.getElementById('current-chart-voltage');
@@ -869,12 +869,13 @@ function applyScenario(scenarioName) {
   switch (scenarioName) {
     case 'normal':
       state.sensors.flameDetected = false;
-      state.sensors.vibrationPulses = 2;
+      state.sensors.vibrationPulses = 0;
       state.sensors.vibrationDetected = false;
-      state.sensors.current = 0.48;
+      state.sensors.current = 0.30;
+      state.sensors.voltage = 5.00;
       state.sensors.actionRecommendation = 'All 4 hardware channels operating normally';
       state.cyber = { packetRate: 42, threatLevel: 'SECURE', classifiedClass: 'Normal (Baseline Flow)', confidence: 99.4, probDDoS: 0.2, probSQLi: 0.1, probMITM: 0.3, probScan: 0.0, quarantined: false };
-      addAlert('SENSOR', 'Baseline Restored', 'INFO', 'Flame clear, SW-420 idle, ACS712 normal, and buzzer on standby.');
+      addAlert('SENSOR', 'Baseline Restored', 'INFO', 'Flame clear, SW-420 idle, ACS712 normal (0.30A / 5.0V), and buzzer on standby.');
       break;
     case 'flame-alert':
       state.sensors.flameDetected = true;
@@ -885,10 +886,10 @@ function applyScenario(scenarioName) {
       state.sensors.flameDetected = false;
       state.sensors.vibrationPulses = 48;
       state.sensors.vibrationDetected = true;
-      state.sensors.current = 3.85;
-      state.sensors.voltage = 11.50;
+      state.sensors.current = 1.28;
+      state.sensors.voltage = 11.85;
       state.sensors.actionRecommendation = 'CRITICAL: Severe SW-420 vibration shock! Inspect mounts & bearings';
-      addAlert('SENSOR', 'SW-420 Vibration Shock', 'CRITICAL', 'Vibration impulse rate surged to 48 pps; load current increased to 3.85A (11.50V). Active buzzer sounding.');
+      addAlert('SENSOR', 'SW-420 Vibration Shock', 'CRITICAL', 'Vibration impulse rate surged to 48 pps; load current increased to 1.28A (11.85V). Active buzzer sounding.');
       break;
     case 'current-surge':
       state.sensors.flameDetected = false;
@@ -942,20 +943,20 @@ function simulateTick() {
   if (state.activeScenario === 'normal') {
     const sample = SIM_DATASET_TRACE.normal[simTraceIndex % SIM_DATASET_TRACE.normal.length];
     s.flameDetected = false;
-    s.vibrationPulses = sample.vibPulses;
-    s.vibrationDetected = sample.vibPulses > 1;
-    s.current = s.vibrationDetected ? 3.85 : 0.48;
-    s.voltage = s.vibrationDetected ? 11.50 : 11.80;
+    s.vibrationPulses = 0;
+    s.vibrationDetected = false;
+    s.current = Number((0.20 + Math.random() * 0.10).toFixed(2));
+    s.voltage = Number((4.80 + Math.random() * 0.20).toFixed(2));
     state.cyber.packetRate = sample.packetRate;
   } else if (state.activeScenario === 'vibration-spike') {
     const pulses = SIM_DATASET_TRACE.vibrationSpike[simTraceIndex % SIM_DATASET_TRACE.vibrationSpike.length];
     s.vibrationPulses = pulses;
     s.vibrationDetected = true;
-    s.current = 3.85;
-    s.voltage = 11.50;
+    s.current = Number((1.20 + Math.random() * 0.20).toFixed(2));
+    s.voltage = Number((11.80 + Math.random() * 0.30).toFixed(2));
   } else if (state.activeScenario === 'current-surge') {
     s.current = 4.15;
-    s.voltage = 11.50;
+    s.voltage = 11.85;
   }
   simTraceIndex++;
 

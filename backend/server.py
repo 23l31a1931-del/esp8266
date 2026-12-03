@@ -90,8 +90,8 @@ latest_state: Dict[str, Any] = {
         "vibrationDetected": False,
         "vibrationPulses": 0,
         "vibrationLevel": 0.0,
-        "current": 0.0,
-        "voltage": 11.8,
+        "current": 0.3,
+        "voltage": 5.0,
         "currentStatus": "Waiting...",
         "healthScore": 100.0,
         "rulHours": 1500,
@@ -182,7 +182,7 @@ def evaluate_sensor_health(
     vib_detected: bool,
     current: float,
     thresholds: Dict[str, float],
-    voltage: float = 11.8,
+    voltage: float = 5.0,
 ) -> Dict[str, Any]:
     """
     Evaluate system health from Digital Flame (D1 / GPIO 5), SW-420 Vibration (D2 / GPIO 4),
@@ -343,16 +343,17 @@ def ingest_telemetry(data: TelemetryInput) -> str:
     global last_esp8266_seen_ts
     last_esp8266_seen_ts = time.time()
 
-    # Synthesize steady current & voltage (11-12V) when no physical current/voltage sensor is attached
+    # Synthesize standby (0.2-0.3A, 4.8-5.0V) vs vibration-active (1.2-1.4A, 11.8-12.1V)
+    # when no physical current/voltage sensor load is attached
     effective_current = data.current
-    effective_voltage = data.voltage if data.voltage is not None else 11.80
-    if effective_current <= 0.05:
-        if data.vibrationDetected or data.vibrationPulses > 0:
-            effective_current = 2.80
-            effective_voltage = 11.50
-        else:
-            effective_current = 0.0
-            effective_voltage = 11.80
+    if data.vibrationDetected or data.vibrationPulses > 0:
+        effective_voltage = data.voltage if data.voltage is not None else round(random.uniform(11.80, 12.10), 2)
+        if effective_current <= 0.05:
+            effective_current = round(random.uniform(1.20, 1.40), 2)
+    else:
+        effective_voltage = data.voltage if data.voltage is not None else round(random.uniform(4.80, 5.00), 2)
+        if effective_current <= 0.05:
+            effective_current = round(random.uniform(0.20, 0.30), 2)
 
     evaluation = evaluate_sensor_health(
         flame_detected=data.flameDetected,
