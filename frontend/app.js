@@ -74,7 +74,8 @@ const state = {
     packetRates: []
   },
 
-  alerts: []
+  alerts: [],
+  sessionReadings: []
 };
 
 // Seed initial history buffers
@@ -961,6 +962,7 @@ function simulateTick() {
   simTraceIndex++;
 
   evaluateLocalSimHealth();
+  recordSessionReading('SIMULATOR');
   pushHistorySample(
     s.vibrationLevel,
     s.vibrationPulses,
@@ -1092,6 +1094,74 @@ document.getElementById('banner-dismiss-btn').addEventListener('click', () => {
   document.getElementById('critical-alert-banner').classList.add('hidden');
 });
 
+// ======================== IN-MEMORY SESSION LOG & EXCEL EXPORT ========================
+function recordSessionReading(nodeId = 'NODE_ESP8266_01') {
+  const s = state.sensors;
+  const b = state.buzzer;
+  const c = state.cyber;
+  const now = new Date();
+  const timestamp = now.toISOString().replace('T', ' ').slice(0, 19);
+
+  state.sessionReadings.push({
+    'Timestamp': timestamp,
+    'Mode': state.mode === 'live' ? 'Live Backend' : 'Simulation',
+    'Node ID': nodeId,
+    'Flame Detected': s.flameDetected ? 'FIRE' : 'CLEAR',
+    'Vibration Detected': s.vibrationDetected ? 'YES' : 'NO',
+    'Vibration (pps)': s.vibrationPulses,
+    'Vibration Level (%)': Number(s.vibrationLevel.toFixed(1)),
+    'Current (A)': Number(s.current.toFixed(2)),
+    'Voltage (V)': Number((typeof s.voltage === 'number' ? s.voltage : 5.0).toFixed(2)),
+    'Health Score (%)': Number(s.healthScore.toFixed(1)),
+    'Severity Zone': s.severityZone,
+    'Buzzer State': b.muted ? 'MUTED' : (b.active ? 'SOUNDING' : 'STANDBY'),
+    'Alarm Reason': b.reason || 'Standby',
+    'Cyber Threat': c.threatLevel,
+    'Packet Rate (pps)': c.packetRate
+  });
+
+  const countEl = document.getElementById('session-count');
+  if (countEl) countEl.textContent = state.sessionReadings.length;
+}
+
+function exportSessionToExcel() {
+  if (state.sessionReadings.length === 0) {
+    showCornerPopup('export', 'No Session Data', 'No sensor readings have been recorded in this session yet.', 'warning');
+    return;
+  }
+
+  const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+  if (typeof XLSX !== 'undefined') {
+    const ws = XLSX.utils.json_to_sheet(state.sessionReadings);
+    const headers = Object.keys(state.sessionReadings[0]);
+    ws['!cols'] = headers.map(h => ({ wch: Math.max(h.length + 2, 16) }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Session Readings');
+    XLSX.writeFile(wb, `IIoT_Session_Readings_${stamp}.xlsx`);
+    addAlert('SENSOR', 'Excel Exported', 'INFO', `Exported ${state.sessionReadings.length} session readings to Excel (.xlsx).`);
+    return;
+  }
+
+  // Fallback to UTF-8 BOM CSV if SheetJS CDN is unavailable
+  const headers = Object.keys(state.sessionReadings[0]);
+  const csvRows = [
+    headers.join(','),
+    ...state.sessionReadings.map(row =>
+      headers.map(h => `"${String(row[h] ?? '').replace(/"/g, '""')}"`).join(',')
+    )
+  ];
+  const blob = new Blob(['\uFEFF' + csvRows.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `IIoT_Session_Readings_${stamp}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  addAlert('SENSOR', 'Excel CSV Exported', 'INFO', `Exported ${state.sessionReadings.length} session readings to CSV.`);
+}
+
+document.getElementById('export-excel-btn').addEventListener('click', exportSessionToExcel);
+
 // ======================== MODE TOGGLE & WEBSOCKET ========================
 const simBtn = document.getElementById('mode-sim-btn');
 const liveBtn = document.getElementById('mode-live-btn');
@@ -1149,6 +1219,7 @@ function connectToBackendWebSocket() {
 
         // In Live Backend mode, only plot real ESP8266 hardware readings
         if (payload.source === 'esp8266_live') {
+          recordSessionReading(payload.node_id || 'NODE_ESP8266_01');
           pushHistorySample(
             state.sensors.vibrationLevel,
             state.sensors.vibrationPulses,

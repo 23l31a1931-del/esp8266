@@ -7,6 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="min-h-screen font-sans antialiased text-slate-900 selection:bg-sky-500 selection:text-white">
@@ -42,6 +43,12 @@
           <button id="mode-sim-btn" class="px-2.5 py-1 rounded-md font-semibold bg-sky-600 text-white shadow-sm transition">Simulation</button>
           <button id="mode-live-btn" class="px-2.5 py-1 rounded-md font-semibold text-slate-600 hover:text-slate-900 transition">Live Backend</button>
         </div>
+
+        <!-- Export Session Data to Excel -->
+        <button id="export-excel-btn" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-lg shadow-sm flex items-center space-x-1.5 transition active:scale-95 text-xs" title="Export all readings from this browser session to Excel (resets on page refresh)">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>Export Excel (<span id="session-count">0</span>)</span>
+        </button>
 
         <!-- Quick Buzzer Mute / Silence -->
         <button id="header-mute-btn" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-3 py-1.5 rounded-lg shadow-sm flex items-center space-x-1.5 transition active:scale-95 text-xs">
